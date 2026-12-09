@@ -9,9 +9,15 @@ import (
 	"github.com/muesli/reflow/ansi"
 )
 
+// maxWidth bounds padding width to a sane maximum to prevent integer overflow
+// and excessive allocations in strings.Repeat.
+const maxWidth = 1 << 16
+
 type PaddingFunc func(w io.Writer)
 
 type Writer struct {
+	// Padding is the target width in columns to pad each line to. Values
+	// greater than maxWidth (65536) are ignored.
 	Padding uint
 	PadFunc PaddingFunc
 
@@ -22,6 +28,8 @@ type Writer struct {
 	ansi       bool
 }
 
+// NewWriter returns a new instance of a padding writer. Width values greater
+// than 65536 are ignored.
 func NewWriter(width uint, paddingFunc PaddingFunc) *Writer {
 	w := &Writer{
 		Padding: width,
@@ -94,13 +102,14 @@ func (w *Writer) Write(b []byte) (int, error) {
 }
 
 func (w *Writer) pad() error {
-	if w.Padding > 0 && uint(w.lineLen) < w.Padding {
+	if w.Padding > 0 && w.Padding <= maxWidth && w.lineLen >= 0 && w.lineLen < int(w.Padding) {
+		pad := int(w.Padding) - w.lineLen
 		if w.PadFunc != nil {
-			for i := 0; i < int(w.Padding)-w.lineLen; i++ {
+			for i := 0; i < pad; i++ {
 				w.PadFunc(w.ansiWriter)
 			}
 		} else {
-			_, err := w.ansiWriter.Write([]byte(strings.Repeat(" ", int(w.Padding)-w.lineLen)))
+			_, err := w.ansiWriter.Write([]byte(strings.Repeat(" ", pad)))
 			if err != nil {
 				return err
 			}

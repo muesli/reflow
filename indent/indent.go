@@ -8,9 +8,15 @@ import (
 	"github.com/muesli/reflow/ansi"
 )
 
+// maxIndent bounds indentation to a sane maximum to prevent integer overflow
+// and excessive allocations in strings.Repeat.
+const maxIndent = 1 << 16
+
 type IndentFunc func(w io.Writer)
 
 type Writer struct {
+	// Indent is the number of columns to indent each line. Values greater than
+	// maxIndent (65536) are ignored.
 	Indent     uint
 	IndentFunc IndentFunc
 
@@ -20,6 +26,8 @@ type Writer struct {
 	ansi       bool
 }
 
+// NewWriter returns a new instance of an indent writer. Indent values greater
+// than 65536 are ignored.
 func NewWriter(indent uint, indentFunc IndentFunc) *Writer {
 	w := &Writer{
 		Indent:     indent,
@@ -70,14 +78,16 @@ func (w *Writer) Write(b []byte) (int, error) {
 		} else {
 			if !w.skipIndent {
 				w.ansiWriter.ResetAnsi()
-				if w.IndentFunc != nil {
-					for i := 0; i < int(w.Indent); i++ {
-						w.IndentFunc(w.ansiWriter)
-					}
-				} else {
-					_, err := w.ansiWriter.Write([]byte(strings.Repeat(" ", int(w.Indent))))
-					if err != nil {
-						return 0, err
+				if w.Indent > 0 && w.Indent <= maxIndent {
+					if w.IndentFunc != nil {
+						for i := 0; i < int(w.Indent); i++ {
+							w.IndentFunc(w.ansiWriter)
+						}
+					} else {
+						_, err := w.ansiWriter.Write([]byte(strings.Repeat(" ", int(w.Indent))))
+						if err != nil {
+							return 0, err
+						}
 					}
 				}
 
