@@ -14,6 +14,9 @@ type Writer struct {
 	iw  *indent.Writer
 }
 
+// NewWriter returns a new instance of a margin writer, initialized with the
+// given total width and left margin. Width or margin values greater than 65536
+// are ignored.
 func NewWriter(width uint, margin uint, marginFunc func(io.Writer)) *Writer {
 	pw := padding.NewWriter(width, marginFunc)
 	iw := indent.NewWriter(margin, marginFunc)

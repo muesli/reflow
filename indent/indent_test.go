@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/muesli/reflow/ansi"
@@ -167,10 +168,23 @@ func (fakeWriter) Write(_ []byte) (int, error) {
 func TestIndentLargeWidth(t *testing.T) {
 	t.Parallel()
 
+	const maxInt = int(^uint(0) >> 1)
+
+	// Exact maxIndent boundary should succeed without panicking.
+	atLimit := String("hello", maxIndent)
+	expectedAtLimit := strings.Repeat(" ", maxIndent) + "hello"
+	if atLimit != expectedAtLimit {
+		t.Errorf("expected length %d at maxIndent, got length %d", len(expectedAtLimit), len(atLimit))
+	}
+
 	largeWidths := []uint{
-		^uint(0),
-		^uint(0) - 1,
+		maxIndent + 1,
+		1 << 24,
+		1 << 32,
+		uint(maxInt),
 		uint(maxInt) + 1,
+		^uint(0) - 1,
+		^uint(0),
 	}
 
 	for _, w := range largeWidths {

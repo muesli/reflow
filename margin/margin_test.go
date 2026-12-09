@@ -127,9 +127,16 @@ func (fakeWriter) Write(_ []byte) (int, error) {
 func TestMarginLargeWidth(t *testing.T) {
 	t.Parallel()
 
+	const maxInt = int(^uint(0) >> 1)
+
 	largeWidths := []uint{
-		^uint(0),
+		(1 << 16) + 1,
+		1 << 24,
+		1 << 32,
+		uint(maxInt),
+		uint(maxInt) + 1,
 		^uint(0) - 1,
+		^uint(0),
 	}
 
 	for _, w := range largeWidths {
