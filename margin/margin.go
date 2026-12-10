@@ -9,9 +9,10 @@ import (
 )
 
 type Writer struct {
-	buf bytes.Buffer
-	pw  *padding.Writer
-	iw  *indent.Writer
+	buf     bytes.Buffer
+	pw      *padding.Writer
+	iw      *indent.Writer
+	written int
 }
 
 func NewWriter(width uint, margin uint, marginFunc func(io.Writer)) *Writer {
@@ -41,17 +42,23 @@ func String(s string, width uint, margin uint) string {
 }
 
 func (w *Writer) Write(b []byte) (int, error) {
-	_, err := w.iw.Write(b)
-	if err != nil {
+	if _, err := w.iw.Write(b); err != nil {
 		return 0, err
 	}
 
-	n, err := w.pw.Write(w.iw.Bytes())
-	if err != nil {
-		return n, err
+	// iw.Bytes() returns the whole indented output, not just the bytes
+	// added by this call. Feed the padding writer only the new suffix;
+	// writing the whole buffer again would duplicate everything written
+	// by earlier calls.
+	out := w.iw.Bytes()
+	if w.written < len(out) {
+		if _, err := w.pw.Write(out[w.written:]); err != nil {
+			return 0, err
+		}
+		w.written = len(out)
 	}
 
-	return n, nil
+	return len(b), nil
 }
 
 // Close will finish the margin operation. Always call it before trying to
