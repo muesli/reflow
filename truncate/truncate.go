@@ -15,6 +15,7 @@ type Writer struct {
 
 	curWidth      uint
 	lineTruncated bool
+	ansiClosed    bool
 
 	ansiWriter *ansi.Writer
 	buf        bytes.Buffer
@@ -84,26 +85,45 @@ func (w *Writer) Write(b []byte) (int, error) {
 		if c == '\n' {
 			w.lineTruncated = false
 			w.curWidth = 0
-			if w.ansiWriter != nil {
-				_, err := w.ansiWriter.Write([]byte("\n"))
-				if err != nil {
-					return 0, err
-				}
-			} else {
-				_, err := w.buf.WriteString("\n")
-				if err != nil {
-					return 0, err
-				}
+			if w.ansiWriter == nil || w.ansiWriter.LastSequence() == "" {
+				w.ansiClosed = false
+			}
+			if err := w.writeString("\n"); err != nil {
+				return 0, err
+			}
+			continue
+		}
+
+		if c == '\r' {
+			if err := w.writeString("\r"); err != nil {
+				return 0, err
 			}
 			continue
 		}
 
 		if w.lineTruncated {
+			if c == ansi.Marker || w.ansi {
+				if c == ansi.Marker {
+					w.ansi = true
+				} else if ansi.IsTerminator(c) {
+					w.ansi = false
+				}
+				if w.ansiWriter != nil {
+					origForward := w.ansiWriter.Forward
+					w.ansiWriter.Forward = io.Discard
+					_, _ = w.ansiWriter.Write([]byte(string(c)))
+					w.ansiWriter.Forward = origForward
+				}
+			}
 			continue
 		}
 
 		if c == ansi.Marker {
 			// ANSI escape sequence
+			if w.ansiClosed && w.ansiWriter != nil && w.ansiWriter.LastSequence() != "" {
+				w.ansiWriter.RestoreAnsi()
+			}
+			w.ansiClosed = false
 			w.ansi = true
 		} else if w.ansi {
 			if ansi.IsTerminator(c) {
@@ -115,39 +135,39 @@ func (w *Writer) Write(b []byte) (int, error) {
 			if w.curWidth+rw > limit {
 				w.lineTruncated = true
 				if len(w.tail) > 0 {
-					if w.ansiWriter != nil {
-						if _, err := w.ansiWriter.Write([]byte(w.tail)); err != nil {
-							return 0, err
-						}
-					} else {
-						if _, err := w.buf.WriteString(w.tail); err != nil {
-							return 0, err
-						}
+					if err := w.writeString(w.tail); err != nil {
+						return 0, err
 					}
 				}
-				if w.ansiWriter != nil && w.ansiWriter.LastSequence() != "" {
+				if !w.ansiClosed && w.ansiWriter != nil && w.ansiWriter.LastSequence() != "" {
 					w.ansiWriter.ResetAnsi()
+					w.ansiClosed = true
 				}
 				continue
 			}
 
+			if w.ansiClosed && w.ansiWriter != nil && w.ansiWriter.LastSequence() != "" {
+				w.ansiWriter.RestoreAnsi()
+			}
+			w.ansiClosed = false
 			w.curWidth += rw
 		}
 
-		if w.ansiWriter != nil {
-			_, err := w.ansiWriter.Write([]byte(string(c)))
-			if err != nil {
-				return 0, err
-			}
-		} else {
-			_, err := w.buf.WriteString(string(c))
-			if err != nil {
-				return 0, err
-			}
+		if err := w.writeString(string(c)); err != nil {
+			return 0, err
 		}
 	}
 
 	return len(b), nil
+}
+
+func (w *Writer) writeString(s string) error {
+	if w.ansiWriter != nil {
+		_, err := w.ansiWriter.Write([]byte(s))
+		return err
+	}
+	_, err := w.buf.WriteString(s)
+	return err
 }
 
 // Bytes returns the truncated result as a byte slice.

@@ -143,6 +143,69 @@ func TestTruncate(t *testing.T) {
 			"\x1B[31mfoobar\x1B[0m\n\x1B[32mbarfoo\x1B[0m",
 			"\x1B[31mfoob\x1B[0m\n\x1B[32mbarf\x1B[0m",
 		},
+		// CRLF line endings preserved on truncated lines:
+		{
+			5,
+			"",
+			"abc\r\ndefghij\r\nklm",
+			"abc\r\ndefgh\r\nklm",
+		},
+		// CRLF line endings preserved on truncated lines with tail:
+		{
+			5,
+			".",
+			"abc\r\ndefghij\r\nklm",
+			"abc\r\ndefg.\r\nklm",
+		},
+		// CRLF line endings with multi-line ANSI continuation:
+		{
+			4,
+			"",
+			"\x1B[31mabcdefgh\r\nijklmnop\x1B[0m",
+			"\x1B[31mabcd\x1B[0m\r\n\x1B[31mijkl\x1B[0m",
+		},
+		// ANSI sequence opened before newline is reopened on next line:
+		{
+			4,
+			"",
+			"\x1B[31mfoobar\nbarfoo\x1B[0m",
+			"\x1B[31mfoob\x1B[0m\n\x1B[31mbarf\x1B[0m",
+		},
+		// ANSI sequence not duplicated when first line is not truncated:
+		{
+			4,
+			"",
+			"\x1B[31mfoo\nbarfoo\x1B[0m",
+			"\x1B[31mfoo\nbarf\x1B[0m",
+		},
+		// ANSI sequence closed in truncated tail is not reopened on next line:
+		{
+			4,
+			"",
+			"\x1B[31mfoobar\x1B[0m\nbarfoo",
+			"\x1B[31mfoob\x1B[0m\nbarf",
+		},
+		// Trailing newline after truncated ANSI line does not leak reopen sequence:
+		{
+			4,
+			"",
+			"\x1B[31mfoobar\n",
+			"\x1B[31mfoob\x1B[0m\n",
+		},
+		// ANSI sequence reopens after empty line:
+		{
+			4,
+			"",
+			"\x1B[31mfoobar\n\nbarfoo\x1B[0m",
+			"\x1B[31mfoob\x1B[0m\n\n\x1B[31mbarf\x1B[0m",
+		},
+		// Zero-width truncation does not emit empty reopen/reset pairs:
+		{
+			0,
+			"",
+			"\x1B[31mfoobar\nbarfoo\x1B[0m",
+			"\x1B[31m\x1B[0m\n",
+		},
 	}
 
 	for i, tc := range tt {
