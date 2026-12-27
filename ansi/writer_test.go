@@ -114,3 +114,22 @@ func TestWriter_RestoreAnsi(t *testing.T) {
 		t.Fatalf("b.String() should be \"\\x1B[38;2;249;38;114m\", got %s", s)
 	}
 }
+
+func TestWriter_EmptySGRReset(t *testing.T) {
+	t.Parallel()
+
+	var buf bytes.Buffer
+	w := &Writer{Forward: &buf}
+	const input = "\x1b[31mred\x1b[m"
+	if _, err := w.Write([]byte(input)); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.LastSequence(); got != "" {
+		t.Errorf("LastSequence after reset = %q, want empty", got)
+	}
+	w.ResetAnsi()
+	w.RestoreAnsi()
+	if got := buf.String(); got != input {
+		t.Errorf("reset and restore appended inactive styles: %q", got)
+	}
+}

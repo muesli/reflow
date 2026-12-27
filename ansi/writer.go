@@ -30,8 +30,9 @@ func (w *Writer) Write(b []byte) (int, error) {
 				// ANSI sequence terminated
 				w.ansi = false
 
-				if bytes.HasSuffix(w.ansiseq.Bytes(), []byte("[0m")) {
-					// reset sequence
+				// An omitted SGR parameter defaults to zero (reset).
+				seq := w.ansiseq.Bytes()
+				if bytes.HasSuffix(seq, []byte("[0m")) || bytes.HasSuffix(seq, []byte("[m")) {
 					w.lastseq.Reset()
 					w.seqchanged = false
 				} else if c == 'm' {
