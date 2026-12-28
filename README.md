@@ -142,6 +142,21 @@ f.Close()
 fmt.Println(f.String())
 ```
 
+For a hanging indent, set the first line's width before writing. Later
+lines use the regular width, even across separate writes.
+
+```go
+w := indent.NewWriter(2, nil)
+w.SetFirstLineIndent(0)
+w.Write([]byte("- item\ncontinued"))
+fmt.Println(w.String())
+```
+
+```
+- item
+  continued
+```
+
 ## Dedentation
 
 The `dedent` package lets you dedent strings or entire blocks of text.

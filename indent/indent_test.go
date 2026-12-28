@@ -77,6 +77,37 @@ func TestIndentWriter(t *testing.T) {
 	}
 }
 
+func TestFirstLineIndent(t *testing.T) {
+	t.Parallel()
+
+	w := NewWriter(2, nil)
+	w.SetFirstLineIndent(0)
+	for _, s := range []string{"", "- li", "st\ncont", "inued\nlast"} {
+		if _, err := w.Write([]byte(s)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, want := w.String(), "- list\n  continued\n  last"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestFirstLineIndentPipe(t *testing.T) {
+	t.Parallel()
+
+	var buf bytes.Buffer
+	w := NewWriterPipe(&buf, 1, func(out io.Writer) {
+		_, _ = out.Write([]byte("."))
+	})
+	w.SetFirstLineIndent(3)
+	if _, err := w.Write([]byte("\nnext\n")); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := buf.String(), "...\n.next\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
 func TestIndentString(t *testing.T) {
 	t.Parallel()
 
