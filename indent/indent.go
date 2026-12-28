@@ -14,10 +14,11 @@ type Writer struct {
 	Indent     uint
 	IndentFunc IndentFunc
 
-	ansiWriter *ansi.Writer
-	buf        bytes.Buffer
-	skipIndent bool
-	ansi       bool
+	ansiWriter  *ansi.Writer
+	buf         bytes.Buffer
+	skipIndent  bool
+	firstIndent *uint
+	ansi        bool
 }
 
 func NewWriter(indent uint, indentFunc IndentFunc) *Writer {
@@ -56,6 +57,12 @@ func String(s string, indent uint) string {
 	return string(Bytes([]byte(s), indent))
 }
 
+// SetFirstLineIndent overrides the indentation of the first line only.
+// Call it before writing. By default all lines use Indent.
+func (w *Writer) SetFirstLineIndent(indent uint) {
+	w.firstIndent = &indent
+}
+
 // Write is used to write content to the indent buffer.
 func (w *Writer) Write(b []byte) (int, error) {
 	for _, c := range string(b) {
@@ -69,18 +76,23 @@ func (w *Writer) Write(b []byte) (int, error) {
 			}
 		} else {
 			if !w.skipIndent {
+				indent := w.Indent
+				if w.firstIndent != nil {
+					indent = *w.firstIndent
+				}
 				w.ansiWriter.ResetAnsi()
 				if w.IndentFunc != nil {
-					for i := 0; i < int(w.Indent); i++ {
+					for i := 0; i < int(indent); i++ {
 						w.IndentFunc(w.ansiWriter)
 					}
 				} else {
-					_, err := w.ansiWriter.Write([]byte(strings.Repeat(" ", int(w.Indent))))
+					_, err := w.ansiWriter.Write([]byte(strings.Repeat(" ", int(indent))))
 					if err != nil {
 						return 0, err
 					}
 				}
 
+				w.firstIndent = nil
 				w.skipIndent = true
 				w.ansiWriter.RestoreAnsi()
 			}
